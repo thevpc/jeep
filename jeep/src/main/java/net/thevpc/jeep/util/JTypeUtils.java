@@ -161,6 +161,19 @@ public class JTypeUtils {
             return type;
         } else if (type.isRaw()) {
             return type;
+        } else if (type instanceof JTypeVariable && type.getName().startsWith("?")) {
+            // ? super T / ? extends T : the variable to resolve is inside a bound
+            JTypeVariable w = (JTypeVariable) type;
+            JType[] lower = buildActualType(w.lowerBounds() == null ? new JType[0] : w.lowerBounds(), declaration);
+            JType[] upper = buildActualType(w.upperBounds() == null ? new JType[0] : w.upperBounds(), declaration);
+            boolean changed = false;
+            for (int k = 0; k < lower.length; k++) {
+                changed |= lower[k] != w.lowerBounds()[k];
+            }
+            for (int k = 0; k < upper.length; k++) {
+                changed |= upper[k] != w.upperBounds()[k];
+            }
+            return changed ? typesSPI.createVarType0("?", lower, upper, declaration) : type;
         } else if (type instanceof JTypeVariable) {
             JDeclaration d = declaration;
             while (d != null) {
@@ -546,6 +559,12 @@ public class JTypeUtils {
             if (parent.equals(child)) {
                 return 0;
             }
+            // the same class can be modelled by different JType implementations (host reflection,
+            // index, class file); they are never equal() to each other but are still an exact match
+            if (parent.getClass() != child.getClass() && !parent.isPrimitive() && !child.isPrimitive()
+                    && parent.getName().equals(child.getName())) {
+                return 0;
+            }
             if (parent.isAssignableFrom(child)) {
                 return 2;
             }
@@ -624,6 +643,10 @@ public class JTypeUtils {
                 JType[] b = i.acceptAndExpand(lambdaTypes);
                 int c=0;
                 for (int j = 0; j < b.length; j++) {
+                    if (lambdaTypes[j] == null) {
+                        // an untyped parameter (x -> ...) takes the type it is given: it fits at no cost
+                        continue;
+                    }
                     int u = getAssignationCost(b[j], JTypePattern.of(lambdaTypes[j]));
                     if(u<0){
                         //should never happen
@@ -634,6 +657,10 @@ public class JTypeUtils {
                 JMethod expectedMethod = extractLambdaMethod(parent);
                 JType expectedReturnType = expectedMethod.getReturnType();
                 JType lrt = childOrLambda.getLambdaReturnType();
+                if (lrt == null) {
+                    // the body's type is not known yet (it depends on the parameter types being inferred): neutral
+                    return c;
+                }
                 int u = getAssignationCost(expectedReturnType, JTypePattern.ofTypeOrNull(lrt));
                 if(u<0){
                     return -1;
@@ -882,7 +909,8 @@ public class JTypeUtils {
                 if (i > 0) {
                     sb.append(",");
                 }
-                sb.append(getFullClassName(t[i]));
+                // the parameter types of a lambda are unknown until its target type is
+                sb.append(t[i] == null ? "?" : getFullClassName(t[i]));
             }
             sb.append(")->...");
             return sb.toString();
@@ -1087,10 +1115,19 @@ public class JTypeUtils {
         return extractLambdaArgTypesOrError(type,expectedArgCount,null,null);
     }
 
+    /** an interface may re-declare equals/hashCode/toString (Comparator does); they do not count as the functional method */
+    public static boolean isObjectMethodRedeclaration(JMethod m) {
+        String n = m.getName();
+        int argc = m.getArgTypes().length;
+        return (n.equals("equals") && argc == 1) || (n.equals("hashCode") && argc == 0) || (n.equals("toString") && argc == 0);
+    }
+
     public static JMethod extractLambdaMethod(JType type) {
         JMethod[] jMethods = type.getDeclaredMethods();
         if (jMethods.length > 1) {
             jMethods = Arrays.stream(type.getDeclaredMethods()).filter(x -> !x.isDefault()
+                    && !x.isStatic()
+                    && !isObjectMethodRedeclaration(x)
                     && x.isPublic()
                     && !x.isSynthetic()
             ).toArray(JMethod[]::new);

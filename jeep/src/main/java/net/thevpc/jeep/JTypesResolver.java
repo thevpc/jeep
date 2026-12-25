@@ -1,5 +1,8 @@
 package net.thevpc.jeep;
 
+import net.thevpc.jeep.repo.JClassInfo;
+import net.thevpc.jeep.repo.JMethodInfo;
+
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
@@ -46,6 +49,24 @@ public interface JTypesResolver {
      * @return export list
      */
     default String[] resolveTypeExports(Class clazz){
+        return null;
+    }
+
+    /**
+     * Same as {@link #resolveMethodSignature(Method)} for a method read from a class file, so
+     * it works for classes that are not loaded (or cannot be loaded).
+     */
+    default String resolveMethodSignature(JClassInfo owner, JMethodInfo method) {
+        return null;
+    }
+
+    /** Same as {@link #resolveConstructorSignature(Constructor)} for a class-file constructor. */
+    default String resolveConstructorSignature(JClassInfo owner, JMethodInfo constructor) {
+        return null;
+    }
+
+    /** Same as {@link #resolveTypeExports(Class)} for a class read from a class file. */
+    default String[] resolveTypeExports(JClassInfo clazz) {
         return null;
     }
 }

@@ -5,6 +5,8 @@ import net.thevpc.jeep.impl.types.host.*;
 import net.thevpc.jeep.core.types.DefaultTypeName;
 import net.thevpc.jeep.core.types.JTypeNameBounded;
 import net.thevpc.jeep.impl.JTypesSPI;
+import net.thevpc.jeep.repo.JClassInfo;
+import net.thevpc.jeep.repo.JTypeRepository;
 
 import java.lang.reflect.*;
 import java.time.LocalDate;
@@ -20,6 +22,7 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
     private final List<JTypesLoader> loaders = new ArrayList<>();
     private final List<JTypesResolver> resolvers = new ArrayList<>();
     private Map<Type, JType> pending=new HashMap<>();
+    private JTypeRepository repository;
     public DefaultJTypes() {
         this((JTypes) null, null);
     }
@@ -46,6 +49,37 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
     @Override
     public ClassLoader hostClassLoader() {
         return hostClassLoader;
+    }
+
+    /**
+     * Declares where class files are read from. Once set, a type that is not already registered
+     * is described from its class file, without loading the class; classes the repository does
+     * not know are still found through the host class loader.
+     */
+    public DefaultJTypes setRepository(JTypeRepository repository) {
+        this.repository = repository;
+        return this;
+    }
+
+    /** @return the repository of this instance, else the one of its parent, else null */
+    public JTypeRepository getRepository() {
+        if (repository != null) {
+            return repository;
+        }
+        return parent instanceof DefaultJTypes ? ((DefaultJTypes) parent).getRepository() : null;
+    }
+
+    /** @return a type described from its class file, or null when the repository has no such class */
+    public JType createRepositoryType0(String binaryName) {
+        JTypeRepository repo = getRepository();
+        if (repo == null) {
+            return null;
+        }
+        JClassInfo info = repo.find(binaryName);
+        if (info == null) {
+            info = repo.findCanonical(binaryName);
+        }
+        return info == null ? null : ClassInfoHelper.createType(info, this, repo);
     }
 
     @Override
@@ -372,6 +406,14 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
                 JType jType = createHostType0(tn.name());
                 if (jType != null) {
                     registerType(jType);
+                    // An alias ("String") reaches here although java.lang.String may already be
+                    // registered, as another kind of type (read from the index, say). Registering is
+                    // then a no-op, and the new object would be a second, non-equal String: exact
+                    // matches would stop being exact. Hand out the one registered under that name.
+                    JType registered = getRegisteredOrAlias(jType.getName());
+                    if (registered != null) {
+                        jType = registered;
+                    }
                     JTypeNameOrVariable[] vars = tn.vars();
                     if (vars.length > 0) {
                         return jType.parametrize(forNameOrNull(vars, jType));
@@ -465,6 +507,12 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
     }
 
     public JType createHostType0(Class hostType) {
+        if (!hostType.isPrimitive() && !hostType.isArray()) {
+            JType fromClassFile = createRepositoryType0(hostType.getName());
+            if (fromClassFile != null) {
+                return fromClassFile;
+            }
+        }
         return HostHelper.createHostType(hostType, this);
     }
 
@@ -526,6 +574,10 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
                 return createHostType0(LocalDateTime.class);
             case "time":
                 return createHostType0(LocalTime.class);
+        }
+        JType fromClassFile = createRepositoryType0(name);
+        if (fromClassFile != null) {
+            return fromClassFile;
         }
         ClassLoader hostClassLoader = this.hostClassLoader();
         Class<?> t = null;

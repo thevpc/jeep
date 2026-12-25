@@ -50,9 +50,33 @@ public class DefaultJTypeVariable extends AbstractJTypeVariable {
     }
 
 
+    /**
+     * A wildcard is named with its bounds ({@code ? extends E}, {@code ? super E}) so that
+     * {@code List<? extends E>} and {@code List<? super E>} do not share the registry key
+     * {@code List<?>}.
+     */
     @Override
     public String getName() {
+        if ("?".equals(name)) {
+            if (lowerBounds != null && lowerBounds.length > 0) {
+                return "? super " + join(lowerBounds);
+            }
+            if (upperBounds != null && upperBounds.length > 0 && !"java.lang.Object".equals(upperBounds[0].getName())) {
+                return "? extends " + join(upperBounds);
+            }
+        }
         return name;
+    }
+
+    private static String join(JType[] bounds) {
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < bounds.length; i++) {
+            if (i > 0) {
+                sb.append('&');
+            }
+            sb.append(bounds[i].getName());
+        }
+        return sb.toString();
     }
 
     @Override
@@ -60,7 +84,32 @@ public class DefaultJTypeVariable extends AbstractJTypeVariable {
         if(name.equals(this.name)){
             return param;
         }
+        if ("?".equals(this.name)) {
+            // ? super E, ? extends E : the variable being replaced sits inside a bound
+            JType[] lower = replaceAll(lowerBounds, name, param);
+            JType[] upper = replaceAll(upperBounds, name, param);
+            if (lower != lowerBounds || upper != upperBounds) {
+                return ((net.thevpc.jeep.impl.JTypesSPI) getTypes()).createVarType0("?", lower, upper, declaration);
+            }
+        }
         return this;
+    }
+
+    private static JType[] replaceAll(JType[] bounds, String name, JType param) {
+        if (bounds == null) {
+            return null;
+        }
+        JType[] out = null;
+        for (int i = 0; i < bounds.length; i++) {
+            JType r = bounds[i] == null ? null : bounds[i].replaceParameter(name, param);
+            if (r != bounds[i]) {
+                if (out == null) {
+                    out = bounds.clone();
+                }
+                out[i] = r;
+            }
+        }
+        return out == null ? bounds : out;
     }
 
 

@@ -320,6 +320,7 @@ public class HostHelper {
 
     private static JConstructor createHostConstructor(Constructor constructor, DefaultJType declaringType) {
         DefaultJConstructor m = new DefaultJConstructor();
+        m.setDeclaringType(declaringType);
         m.setHostConstructor(constructor);
         for (Annotation annotation : constructor.getAnnotations()) {
             JType jType = declaringType.getTypes().forName(annotation.getClass().getName());
@@ -511,6 +512,7 @@ public class HostHelper {
 
     public static JField createHostField(Field declaredField, DefaultJType jt) {
         DefaultJField djf = new DefaultJField();
+        djf.setName(declaredField.getName());
         djf.setDeclaringType(jt);
         djf.setGenericType(((JTypesSPI) jt.getTypes()).forHostType(declaredField.getGenericType(), jt));
         for (Annotation annotation : declaredField.getAnnotations()) {

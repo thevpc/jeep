@@ -73,13 +73,30 @@ public class DefaultJField extends AbstractJField implements JRawField {
         return this;
     }
 
+    private static boolean declaresVariable(JType declaringType, JType variable) {
+        if (declaringType == null || variable == null) {
+            return false;
+        }
+        for (net.thevpc.jeep.JTypeVariable v : declaringType.getTypeParameters()) {
+            if (v.getName().equals(variable.getName())) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public JType getType() {
         return type;
     }
 
     public DefaultJField setGenericType(JType genericType) {
         this.genericType = genericType;
-        this.type= JTypeUtils.buildRawType(genericType, getDeclaringType());
+        if (genericType instanceof net.thevpc.jeep.JTypeVariable && declaresVariable(getDeclaringType(), genericType)) {
+            // a field typed with a type parameter of its own class keeps it (T v), it is not erased to the bound
+            this.type = genericType;
+        } else {
+            this.type = JTypeUtils.buildRawType(genericType, getDeclaringType());
+        }
         return this;
     }
 

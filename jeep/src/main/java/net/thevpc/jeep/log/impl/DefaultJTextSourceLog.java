@@ -19,6 +19,14 @@ public class DefaultJTextSourceLog implements JTextSourceLog, Cloneable {
     private int errorsCount = 0;
     private int warningsCount = 0;
     private int infosCount = 0;
+    private boolean muted;
+
+    /** while muted, messages are dropped: used by a parser that tries a reading and may discard it */
+    public boolean setMuted(boolean muted) {
+        boolean old = this.muted;
+        this.muted = muted;
+        return old;
+    }
 
     public DefaultJTextSourceLog(String operationName) {
         this.operationName = operationName == null ? DEFAULT_OPERATION_NAME : operationName;
@@ -80,6 +88,9 @@ public class DefaultJTextSourceLog implements JTextSourceLog, Cloneable {
 
     @Override
     public void add(JSourceMessage message) {
+        if (muted) {
+            return;
+        }
         if (messages.size() < maxMessages) {
             ErrorKey k = new ErrorKey(message);
             if (!messages.isEmpty()) {

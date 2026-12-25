@@ -14,6 +14,65 @@ public abstract class AbstractJTypeVariable extends AbstractJType implements JTy
         super(types);
     }
 
+    /**
+     * A type variable (or wildcard) accepts what its bounds accept: {@code T extends Comparable<? super T>}
+     * accepts an Integer, {@code ? super Integer} accepts Integer, Number and Object, and a bare
+     * {@code ?} accepts anything. Bounds are compared by their raw types: the arguments of a
+     * bound mention the variable itself, and this check only has to decide whether a call can apply.
+     */
+    @Override
+    public boolean isAssignableFrom(JType other) {
+        if (other == null) {
+            return false;
+        }
+        if (getName().equals(other.getName())) {
+            return true;
+        }
+        JType[] lower = lowerBounds();
+        if (lower != null && lower.length > 0) {
+            // ? super L : other must be L or one of its supertypes
+            for (JType l : lower) {
+                // a bound that is itself an unresolved variable cannot decide anything here
+                if (l != null && !(l instanceof JTypeVariable) && !other.isAssignableFrom(l)) {
+                    return false;
+                }
+            }
+            return true;
+        }
+        if (other.isPrimitive()) {
+            other = other.boxed();
+        }
+        JType[] upper = upperBounds();
+        if (upper != null) {
+            for (JType u : upper) {
+                if (u == null || u instanceof JTypeVariable) {
+                    continue;
+                }
+                JType raw = u.getRawType() == null ? u : u.getRawType();
+                JType otherRaw = other.getRawType() == null ? other : other.getRawType();
+                if (!raw.isAssignableFrom(otherRaw)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** a type variable is assignable to its bounds: {@code B extends Number} passes where a Number is expected */
+    @Override
+    public JType[] getParents() {
+        JType[] ub = upperBounds();
+        List<JType> out = new ArrayList<>();
+        if (ub != null) {
+            for (JType u : ub) {
+                if (u != null) {
+                    out.add(u);
+                }
+            }
+        }
+        return out.toArray(new JType[0]);
+    }
+
     @Override
     public JTypeVariable[] getTypeParameters() {
         return new JTypeVariable[0];
@@ -21,7 +80,8 @@ public abstract class AbstractJTypeVariable extends AbstractJType implements JTy
 
     @Override
     public JType getRawType() {
-        return null;
+        // callers compare raw names without a null check; a variable is its own raw type
+        return this;
     }
 
     @Override

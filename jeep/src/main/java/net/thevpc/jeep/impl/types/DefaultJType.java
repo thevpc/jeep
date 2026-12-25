@@ -131,7 +131,8 @@ public class DefaultJType extends AbstractJType {
             this.simpleName = sb.toString();
             this.simpleRawName = arrayRootType.getSimpleRawName();
             this.rawName = arrayRootType.getRawName();
-            this.rawType=arrayRootType.isRawType() ? this : arrayRootType.getRawType().toArray(arrayDimension);
+            JType erased = erasure(arrayRootType);
+            this.rawType = (arrayRootType.isRawType() && !(arrayRootType instanceof JTypeVariable)) || erased == null ? this : erased.toArray(arrayDimension);
             this.fields.addSupplier(new Supplier<List<JField>>() {
                 @Override
                 public List<JField> get() {
@@ -206,6 +207,18 @@ public class DefaultJType extends AbstractJType {
                 }
             });
         }
+    }
+
+    /**
+     * The raw type of a type; for a type variable, which has none of its own, the raw type of its
+     * first bound (Java's erasure), so that {@code T[]} erases to {@code Object[]}.
+     */
+    private static JType erasure(JType t) {
+        for (int guard = 0; t != null && t instanceof JTypeVariable && guard < 16; guard++) {
+            JType[] bounds = ((JTypeVariable) t).upperBounds();
+            t = bounds.length > 0 ? bounds[0] : null;
+        }
+        return t == null ? null : (t.getRawType() != null ? t.getRawType() : t);
     }
 
     @Override
@@ -413,7 +426,9 @@ public class DefaultJType extends AbstractJType {
                 return f;
             }
         }
-        if (createDefault && sig.argTypes().length == 0 && constructors.isEmpty()) {
+        if (createDefault && sig.argTypes().length == 0 && constructors.isEmpty()
+                && kind != JTypeKind.INTERFACE && kind != JTypeKind.ANNOTATION   // an interface has no constructor
+                && !isPrimitive() && !isArray()) {   // neither has a primitive or an array: a synthetic `int()` made every value convertible to int
             JConstructor dc = createDefaultConstructor();
             if (dc != null) {
                 addConstructor(dc, false);
@@ -450,8 +465,8 @@ public class DefaultJType extends AbstractJType {
     @Override
     public JConstructor findDefaultConstructorOrNull() {
         if (defaultConstructor == null) {
-            JConstructor defaultConstructor = getDeclaredConstructor(JSignature.of(getName(), new JType[0]));
-            if (defaultConstructor.isPublic()) {
+            JConstructor defaultConstructor = findDeclaredConstructorOrNull(JSignature.of(getName(), new JType[0]));
+            if (defaultConstructor != null && defaultConstructor.isPublic()) {
                 this.defaultConstructor = defaultConstructor;
             }
         }
@@ -512,7 +527,8 @@ public class DefaultJType extends AbstractJType {
 
     @Override
     public JType getRawType() {
-        return rawType;
+        // a type built by a constructor that does not set it (index, source types) is its own raw type
+        return rawType == null ? this : rawType;
     }
 
     @Override
@@ -609,10 +625,12 @@ public class DefaultJType extends AbstractJType {
         signature = signature.setName(getName());
         DefaultJConstructor m = new DefaultJConstructor();
         m.setDeclaringType(this);
-        ((DefaultJModifierList) m.getModifiers()).addAll(modifiers);
+        m.addModifiers(modifiers);
         m.setArgNames(Arrays.copyOf(argNames, argNames.length));
         if(annotations!=null){
-            m.getAnnotations().addAll(Arrays.asList(annotations));
+            for (JAnnotationInstance annotation : annotations) {
+                m.addAnnotation(annotation);
+            }
         }
         m.setHandler(handler);
         m.setGenericSignature(signature);
@@ -656,9 +674,12 @@ public class DefaultJType extends AbstractJType {
         f.setDeclaringType(this);
         f.setName(name);
         f.setGenericType(type);
-        ((DefaultJModifierList) f.getModifiers()).addAll(modifiers);
+        // getModifiers()/getAnnotations() return copies: adding to them silently changes nothing
+        f.addModifiers(modifiers);
         if(annotations!=null) {
-            f.getAnnotations().addAll(Arrays.asList(annotations));
+            for (JAnnotationInstance annotation : annotations) {
+                f.addAnnotation(annotation);
+            }
         }
         fields.add(f);
         return f;

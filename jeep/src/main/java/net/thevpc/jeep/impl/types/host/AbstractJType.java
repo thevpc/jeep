@@ -111,7 +111,10 @@ public abstract class AbstractJType extends JTypeBase implements JType {
         }
         JType bt = getBoxedType();
         if(bt!=null){
-            return bt;
+            // the boxed type recorded at creation may be a second, unregistered object for the same
+            // class (no supertypes); always answer with the registered one
+            JType registered = getTypes().forNameOrNull(bt.getName());
+            return registered != null ? registered : bt;
         }
         return this;
     }
@@ -157,7 +160,9 @@ public abstract class AbstractJType extends JTypeBase implements JType {
                 return false;
             }
         }
-        if (getRawType().getName().equals(other.getRawType().getName())) {
+        JType thisRaw = getRawType() == null ? this : getRawType();
+        JType otherRaw = other.getRawType() == null ? other : other.getRawType();
+        if (thisRaw.getName().equals(otherRaw.getName())) {
             if (isRawType() || other.isRawType()) {
                 return true;
             } else if (this.isParametrizedType() && other.isParametrizedType()) {
@@ -265,8 +270,17 @@ public abstract class AbstractJType extends JTypeBase implements JType {
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
-        if (o == null || getClass() != o.getClass()) return false;
+        if (!(o instanceof AbstractJType)) return false;
         AbstractJType that = (AbstractJType) o;
+        // The same class can be modelled by different implementations (host reflection, class file,
+        // Hadra index): they are the same type when they agree on name and shape. A type variable
+        // never equals a class that happens to share its name.
+        if (getClass() != o.getClass()
+                && ((this instanceof JTypeVariable) != (o instanceof JTypeVariable)
+                || isArray() != that.isArray()
+                || isParametrizedType() != that.isParametrizedType())) {
+            return false;
+        }
         return Objects.equals(getName(), that.getName());
     }
 
@@ -345,8 +359,11 @@ public abstract class AbstractJType extends JTypeBase implements JType {
 
     @Override
     public JType findDeclaredInnerTypeOrNull(String name) {
+        // the name may be the full binary name (a.B$C) or the simple name of the member (C)
+        String binary = getRawName() + "$" + name;
         for (JType jType : getDeclaredInnerTypes()) {
-            if (jType.getRawType().getName().equals(name)) {
+            String n = jType.getRawType().getName();
+            if (n.equals(name) || n.equals(binary)) {
                 return jType;
             }
         }
@@ -379,9 +396,12 @@ public abstract class AbstractJType extends JTypeBase implements JType {
         DefaultJRawMethod m = new DefaultJRawMethod();
         m.setArgNames(argNames);
         m.setDeclaringType(this);
-        ((DefaultJModifierList) m.getModifiers()).addAll(modifiers);
+        // getModifiers()/getAnnotations() return copies: adding to them silently changes nothing
+        m.addModifiers(modifiers);
         if(annotations!=null){
-            m.getAnnotations().addAll(Arrays.asList(annotations));
+            for (JAnnotationInstance annotation : annotations) {
+                m.addAnnotation(annotation);
+            }
         }
         m.setGenericReturnType(returnType);
         m.setHandler(handler);
@@ -411,8 +431,14 @@ public abstract class AbstractJType extends JTypeBase implements JType {
         if(r==null){
             r=this;
         }
+        // an array of an array adds to the dimension it already has: long[] -> long[][]
+        int dimension = count + (isArray() ? arrayDimension() : 0);
+        if (dimension == 0) {
+            // indexing a one dimensional array down to its element
+            return r;
+        }
         return JTypesSPI.getRegisteredOrRegister(
-                types2().createArrayType0(r,count)
+                types2().createArrayType0(r,dimension)
                 , getTypes());
     }
 

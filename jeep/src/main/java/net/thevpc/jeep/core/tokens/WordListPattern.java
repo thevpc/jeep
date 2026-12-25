@@ -36,6 +36,8 @@ public class WordListPattern extends AbstractTokenPattern {
 
     public WordListPattern(String name, int startId, JTokenPatternOrder order, boolean caseSensitive, JTypedImage... words) {
         super(order, name == null ? "Words" : name);
+        // this was never stored, so every word list matched without regard to case
+        this.caseSensitive = caseSensitive;
         this.startId = startId;
         //remove duplicates!
         TreeMap<String, JTypedImage> m = new TreeMap<>();
