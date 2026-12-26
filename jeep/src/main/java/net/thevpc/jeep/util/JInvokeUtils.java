@@ -126,6 +126,20 @@ public class JInvokeUtils {
                     cost[j] = cc2;
                 }
             }
+            if (ok && availableTypes.length == parameterTypes.length && parameterTypes[availableTypes.length - 1].isType()
+                    && parameterTypes[availableTypes.length - 1].getType().isArray()) {
+                // an array handed to the variable-arity parameter is the parameter itself (`String.join(sep, strings)`), as in Java
+                int arrayCost = JTypeUtils.getAssignationCost(availableTypes[availableTypes.length - 1], parameterTypes[availableTypes.length - 1]);
+                JType given = parameterTypes[availableTypes.length - 1].getType();
+                // reference arrays only (or the exact same array type): `println(long[])` must not turn into `println(Object...)`
+                if (arrayCost >= 0 && (!given.componentType().isPrimitive() || given.equals(availableTypes[availableTypes.length - 1]))) {
+                    cost[availableTypes.length - 1] = arrayCost + 0.1;
+                    r[availableTypes.length - 1] = JTypePattern.of(availableTypes[availableTypes.length - 1]);
+                    MCallCost2 a = new MCallCost2(r, current, cost, initialComparable);
+                    current.setCostObject(a);
+                    return a;
+                }
+            }
             if (ok) {
                 JType availableType = availableTypes[availableTypes.length - 1];
                 JType c3 = availableType.componentType();
