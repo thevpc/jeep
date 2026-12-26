@@ -173,6 +173,10 @@ public abstract class AbstractJType extends JTypeBase implements JType {
                 for (int i = 0; i < actualTypeArguments1.length; i++) {
                     JType s1 = actualTypeArguments1[i];
                     JType s2 = actualTypeArguments2[i];
+                    if (s2 instanceof JTypeVariable && !s2.getName().startsWith("?") && !(s1 instanceof JTypeVariable)) {
+                        // `getOrDefault(k, List.of())`: `List<E>` with an E nothing has bound yet takes the type it is given
+                        continue;
+                    }
                     if (!s1.isAssignableFrom(s2)) {
                         return false;
                     }

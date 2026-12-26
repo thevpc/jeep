@@ -663,6 +663,11 @@ public class JTypeUtils {
                     // the body's type is not known yet (it depends on the parameter types being inferred): neutral
                     return c;
                 }
+                if (expectedReturnType != null && "void".equals(expectedReturnType.getName())) {
+                    // `e -> list.add(e)` for a Consumer: an expression body is a statement there, its value is dropped
+                    // (a functional interface that takes the value, `Callable` against `Runnable`, is the better match: the penalty says so)
+                    return lrt != null && !"void".equals(lrt.getName()) ? c + 50 : c;
+                }
                 int u = getAssignationCost(expectedReturnType, JTypePattern.ofTypeOrNull(lrt));
                 if(u<0){
                     return -1;
