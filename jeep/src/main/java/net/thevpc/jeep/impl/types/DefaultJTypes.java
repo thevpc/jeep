@@ -385,7 +385,14 @@ public class DefaultJTypes implements JTypes, JTypesSPI {
             if (found != null) {
                 JTypeNameOrVariable[] vars = tn.vars();
                 if (vars.length > 0) {
-                    return found.parametrize(forNameOrNull(vars, found));
+                    JType[] args = forNameOrNull(vars, found);
+                    for (int i = 0; i < args.length; i++) {
+                        if (args[i] == null) {
+                            // an argument that names nothing (a type variable that never got bound): the closest type that is always right
+                            args[i] = forNameOrNull("java.lang.Object");
+                        }
+                    }
+                    return found.parametrize(args);
                 }
                 return found;
             }
