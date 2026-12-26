@@ -106,9 +106,13 @@ public class JTypeNameParser {
             } else {
                 throw new IllegalArgumentException("Unexpected token " + extendsOrSuper);
             }
-            return new JTypeNameBounded(y == null ? "?" : y.name(), e, s);
+            return new JTypeNameBounded(y == null ? "?" : y.name(), s, e);  // (name, lower, upper): `extends` is the upper bound, `super` the lower
         } else {
             //readChar();
+            if (y == null) {
+                // a bare `?`
+                return new JTypeNameBounded("?", new JTypeName[0], new JTypeName[0]);
+            }
             return y;
         }
     }

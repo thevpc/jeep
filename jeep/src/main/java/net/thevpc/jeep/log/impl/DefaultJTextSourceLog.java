@@ -20,6 +20,14 @@ public class DefaultJTextSourceLog implements JTextSourceLog, Cloneable {
     private int warningsCount = 0;
     private int infosCount = 0;
     private boolean muted;
+    private int mutedErrors;
+
+    /** @return the errors dropped while muted since the last call, and reset the count */
+    public int takeMutedErrors() {
+        int n = mutedErrors;
+        mutedErrors = 0;
+        return n;
+    }
 
     /** while muted, messages are dropped: used by a parser that tries a reading and may discard it */
     public boolean setMuted(boolean muted) {
@@ -89,6 +97,9 @@ public class DefaultJTextSourceLog implements JTextSourceLog, Cloneable {
     @Override
     public void add(JSourceMessage message) {
         if (muted) {
+            if (message.getLevel().intValue() >= Level.SEVERE.intValue()) {
+                mutedErrors++;
+            }
             return;
         }
         if (messages.size() < maxMessages) {

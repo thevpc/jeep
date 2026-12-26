@@ -218,7 +218,9 @@ public class JTypeUtils {
                         for (int i = 0; i < jTypeVariables.length; i++) {
                             JTypeVariable jTypeVariable = jTypeVariables[i];
                             if (jTypeVariable.getName().equals(type.getName())) {
-                                return tt.getActualTypeArguments()[i];
+                                JType[] actual = tt.getActualTypeArguments();
+                                // a parameterized type may carry fewer arguments than its raw type has parameters
+                                return i < actual.length ? actual[i] : type;
                             }
                         }
                     }

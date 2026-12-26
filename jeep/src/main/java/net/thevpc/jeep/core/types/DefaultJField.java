@@ -91,13 +91,35 @@ public class DefaultJField extends AbstractJField implements JRawField {
 
     public DefaultJField setGenericType(JType genericType) {
         this.genericType = genericType;
-        if (genericType instanceof net.thevpc.jeep.JTypeVariable && declaresVariable(getDeclaringType(), genericType)) {
+        if ((genericType instanceof net.thevpc.jeep.JTypeVariable && declaresVariable(getDeclaringType(), genericType))
+                || mentionsOwnVariable(genericType, 0)) {
             // a field typed with a type parameter of its own class keeps it (T v), it is not erased to the bound
             this.type = genericType;
         } else {
             this.type = JTypeUtils.buildRawType(genericType, getDeclaringType());
         }
         return this;
+    }
+
+    /** `Node<T>` in a class that declares T: the parameterized type keeps its variable, it is not erased to `Node<Object>` */
+    private boolean mentionsOwnVariable(JType t, int depth) {
+        if (t == null || depth > 6 || getDeclaringType() == null) {
+            return false;
+        }
+        if (t instanceof net.thevpc.jeep.JTypeVariable) {
+            return declaresVariable(getDeclaringType(), t);
+        }
+        if (t.isArray()) {
+            return mentionsOwnVariable(t.componentType(), depth + 1);
+        }
+        if (t.isParametrizedType()) {
+            for (JType a : t.getActualTypeArguments()) {
+                if (mentionsOwnVariable(a, depth + 1)) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     @Override

@@ -53,24 +53,25 @@ public class JTypeNameBounded implements JTypeNameOrVariable {
         } else {
             sb.append(name);
         }
-        if (lowerBounds.length > 0) {
-            sb.append(" extends");
-            for (int i = 0; i < lowerBounds.length; i++) {
-                sb.append(" ");
-                if (i > 0) {
-                    sb.append("& ");
-                }
-                sb.append(lowerBounds[i]);
-            }
-        }
+        // `T extends X` has X as its upper bound, `? super X` has X as its lower bound
         if (upperBounds.length > 0) {
-            sb.append(" super");
+            sb.append(" extends");
             for (int i = 0; i < upperBounds.length; i++) {
                 sb.append(" ");
                 if (i > 0) {
                     sb.append("& ");
                 }
                 sb.append(upperBounds[i]);
+            }
+        }
+        if (lowerBounds.length > 0) {
+            sb.append(" super");
+            for (int i = 0; i < lowerBounds.length; i++) {
+                sb.append(" ");
+                if (i > 0) {
+                    sb.append("& ");
+                }
+                sb.append(lowerBounds[i]);
             }
         }
         return sb.toString();
