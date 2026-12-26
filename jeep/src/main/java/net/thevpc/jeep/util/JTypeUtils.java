@@ -1137,6 +1137,55 @@ public class JTypeUtils {
         if (jMethods.length == 1) {
             return jMethods[0];
         }
+        if (jMethods.length == 0) {
+            // `BinaryOperator<T>` declares nothing abstract: its functional method is the one of `BiFunction<T,T,T>`.
+            // The interfaces a raw type reports carry no type arguments, so the generic ones come from the Java class itself
+            JType sup = null;
+            try {
+                JType raw = type.getRawType() == null ? type : type.getRawType();
+                Class<?> c = Class.forName(raw.getName());
+                JType[] actuals = type.getActualTypeArguments();
+                java.lang.reflect.TypeVariable<?>[] vars = c.getTypeParameters();
+                JTypes types = type.getTypes();
+                JTypesSPI spi = (JTypesSPI) types;
+                for (java.lang.reflect.Type gi : c.getGenericInterfaces()) {
+                    if (gi instanceof java.lang.reflect.ParameterizedType && actuals != null && actuals.length == vars.length) {
+                        java.lang.reflect.ParameterizedType pt = (java.lang.reflect.ParameterizedType) gi;
+                        java.lang.reflect.Type[] pa = pt.getActualTypeArguments();
+                        JType[] args = new JType[pa.length];
+                        boolean ok = true;
+                        for (int k = 0; k < pa.length && ok; k++) {
+                            if (pa[k] instanceof java.lang.reflect.TypeVariable) {
+                                int idx = -1;
+                                for (int v = 0; v < vars.length; v++) {
+                                    if (vars[v].getName().equals(((java.lang.reflect.TypeVariable<?>) pa[k]).getName())) {
+                                        idx = v;
+                                    }
+                                }
+                                ok = idx >= 0;
+                                args[k] = ok ? actuals[idx] : null;
+                            } else if (pa[k] instanceof Class) {
+                                args[k] = types.forName(((Class<?>) pa[k]).getName());
+                            } else {
+                                ok = false;
+                            }
+                        }
+                        if (ok) {
+                            JType rawSup = types.forName(((Class<?>) pt.getRawType()).getName());
+                            sup = JTypesSPI.getRegisteredOrRegister(spi.findOrRegisterParameterizedType(rawSup, args, null), types);
+                        }
+                    } else if (gi instanceof Class) {
+                        sup = types.forName(((Class<?>) gi).getName());
+                    }
+                    JMethod m = sup == null ? null : extractLambdaMethod(sup);
+                    if (m != null) {
+                        return m;
+                    }
+                }
+            } catch (Throwable e) {
+                // not a Java class, or no generic information: no functional method
+            }
+        }
         return null;
     }
 
