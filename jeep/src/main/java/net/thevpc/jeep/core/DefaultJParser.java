@@ -393,6 +393,10 @@ public class DefaultJParser<T extends JNode,O extends JExpressionOptions<?>> imp
         );
     }
 
+    protected boolean isRightAssociativeOperator(JToken token) {
+        return false;
+    }
+
     protected T parseExpressionBinary(int opPrecedence, O options) {
         T o1 = parseExpressionUnary(opPrecedence, options);
         if (o1 == null) {
@@ -451,7 +455,8 @@ public class DefaultJParser<T extends JNode,O extends JExpressionOptions<?>> imp
             if (isEnabledBinaryOperator(binary, token) && (binaryPrecedence = resolveBinaryOperatorPrecedence(token)) != null) {
                 int binaryOpPrecedence = binaryPrecedence;
                 if (binaryOpPrecedence > opPrecedence) {
-                    o1 = parseAndBuildExpressionBinary(token, o1, binaryOpPrecedence, options);
+                    // a right-associative operator lets an operator of its own level continue on its right (`a ^^ b ^^ c` is `a ^^ (b ^^ c)`)
+                    o1 = parseAndBuildExpressionBinary(token, o1, isRightAssociativeOperator(token) ? binaryOpPrecedence - 1 : binaryOpPrecedence, options);
                 } else {
                     pushBack(token);
                     return o1;

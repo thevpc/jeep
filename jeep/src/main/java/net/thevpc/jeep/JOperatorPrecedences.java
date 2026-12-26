@@ -111,6 +111,12 @@ public class JOperatorPrecedences {
         defaultPrecedences.put(JOperator.infix("*="), PRECEDENCE_1);
         defaultPrecedences.put(JOperator.infix("/="), PRECEDENCE_1);
         defaultPrecedences.put(JOperator.infix("%="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix("^="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix("&="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix("|="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix("<<="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix(">>="), PRECEDENCE_1);
+        defaultPrecedences.put(JOperator.infix(">>>="), PRECEDENCE_1);
         defaultPrecedences.put(JOperator.infix("->"), PRECEDENCE_0+20);
         defaultPrecedences.put(JOperator.infix(","), PRECEDENCE_0+10);
         defaultPrecedences.put(JOperator.infix(";"), PRECEDENCE_0);
