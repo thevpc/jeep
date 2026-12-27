@@ -574,8 +574,22 @@ public class DefaultJType extends AbstractJType {
 
     @Override
     public JType getSuperType() {
+        if (superType == null && !resolvingSuper && isParametrizedType() && rawType != null && rawType != this) {
+            // the raw type reads its class file lazily: its superclass may not have been known when this one was registered
+            resolvingSuper = true;
+            try {
+                JType sType = rawType.getSuperType();
+                if (sType != null) {
+                    superType = JTypeUtils.buildParentType(sType, this);
+                }
+            } finally {
+                resolvingSuper = false;
+            }
+        }
         return superType;
     }
+
+    private boolean resolvingSuper;
 
 
     public void setInterfaces(JType[] interfaces) {

@@ -346,6 +346,9 @@ public abstract class AbstractJTypeVariable extends AbstractJType implements JTy
     }
     @Override
     public JType toArray(int count) {
+        if (count <= 0) {
+            return this;// zero dimensions: the element of a `T[]` is a `T`
+        }
         return JTypesSPI.getRegisteredOrRegister(
                 types2().createArrayType0(this,count),
                 getTypes()

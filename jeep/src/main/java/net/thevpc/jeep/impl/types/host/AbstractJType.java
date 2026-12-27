@@ -150,10 +150,26 @@ public abstract class AbstractJType extends JTypeBase implements JType {
         return false;
     }
 
+    private static boolean isOpenTypeVariable(JType t) {
+        if (!(t instanceof JTypeVariable)) {
+            return false;
+        }
+        if (!t.getName().startsWith("?")) {
+            return true;
+        }
+        JTypeVariable w = (JTypeVariable) t;
+        JType[] b = w.upperBounds() != null && w.upperBounds().length > 0 ? w.upperBounds() : w.lowerBounds();
+        return b != null && b.length > 0 && b[0] instanceof JTypeVariable && !b[0].getName().startsWith("?");
+    }
+
     @Override
     public boolean isAssignableFrom(JType other) {
         if (getName().equals(other.getName())) {
             return true;
+        }
+        if (isArray() && other.isArray() && !componentType().isPrimitive() && !other.componentType().isPrimitive()) {
+            // arrays are covariant: `Object[]` takes `String[]` and `int[][]` (an `int[]` is an Object)
+            return componentType().isAssignableFrom(other.componentType());
         }
         if (isPrimitive() || other.isPrimitive()) {
             if (getName().equals("void") || other.getName().equals("void")) {
@@ -173,6 +189,10 @@ public abstract class AbstractJType extends JTypeBase implements JType {
                 for (int i = 0; i < actualTypeArguments1.length; i++) {
                     JType s1 = actualTypeArguments1[i];
                     JType s2 = actualTypeArguments2[i];
+                    if (isOpenTypeVariable(s1)) {
+                        // a method inherited from a generic superclass (`AbstractQueue<E>.addAll(Collection<? extends E>)`) still names the superclass's own E
+                        continue;
+                    }
                     if (s2 instanceof JTypeVariable && !s2.getName().startsWith("?") && !(s1 instanceof JTypeVariable)) {
                         // `getOrDefault(k, List.of())`: `List<E>` with an E nothing has bound yet takes the type it is given
                         continue;

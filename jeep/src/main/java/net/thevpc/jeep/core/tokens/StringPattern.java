@@ -102,6 +102,9 @@ public class StringPattern extends AbstractTokenPattern {
         final int CONTENT = 1;
         final int ESCAPED = 2;
         final int END = 3;
+        final int UNICODE = 4;
+        private int unicodeCount;
+        private int unicodeValue;
         private final char quote;
         private final char escape;
         private final boolean cstyleEscape;
@@ -193,6 +196,29 @@ public class StringPattern extends AbstractTokenPattern {
                                     processed = true;
                                     break;
                                 }
+                                case 'r': {
+                                    image.append(c);
+                                    value.append('\r');
+                                    status = CONTENT;
+                                    processed = true;
+                                    break;
+                                }
+                                case 'b': {
+                                    image.append(c);
+                                    value.append('\b');
+                                    status = CONTENT;
+                                    processed = true;
+                                    break;
+                                }
+                                case 'u': {
+                                    // `\u00e9`: four hexadecimal digits are the character
+                                    image.append(c);
+                                    status = UNICODE;
+                                    unicodeCount = 0;
+                                    unicodeValue = 0;
+                                    processed = true;
+                                    break;
+                                }
                             }
                         }
                         if (!processed) {
@@ -203,6 +229,23 @@ public class StringPattern extends AbstractTokenPattern {
                         }
                         return true;
                     }
+                }
+                case UNICODE: {
+                    if (c == 'u' && unicodeCount == 0) {
+                        image.append(c);// `\uuuu00e9` is allowed too
+                        return true;
+                    }
+                    int d = Character.digit(c, 16);
+                    if (d < 0) {
+                        return false;
+                    }
+                    image.append(c);
+                    unicodeValue = unicodeValue * 16 + d;
+                    if (++unicodeCount == 4) {
+                        value.append((char) unicodeValue);
+                        status = CONTENT;
+                    }
+                    return true;
                 }
                 case END: {
                     return false;

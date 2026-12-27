@@ -798,6 +798,11 @@ public class JTypeUtils {
             }
         }
 
+        if (f == null && types.forName(Character.class.getName()).equals(from1)
+                && (types.forName(Integer.class.getName()).equals(to1) || types.forName(Long.class.getName()).equals(to1)
+                || types.forName(Float.class.getName()).equals(to1) || types.forName(Double.class.getName()).equals(to1))) {
+            f = new CastJConverter(from, to.getType());// a char widens like Java's `(int) c`
+        }
         if (f == null) {
             throw new IllegalArgumentException("Unsupported implicit conversion from " + str(from) + " to " + str(to));
         }
@@ -847,6 +852,15 @@ public class JTypeUtils {
         } else if (types.forName(Byte.class.getName()).equals(cls)) {
             all.add(createTypeImplicitConversions(cls, Byte.TYPE));
 
+        } else if (forChar(types).equals(cls)) {
+            // `Int i = 'a';` `long l = c;`: a char widens to the numeric types
+            all.add(createTypeImplicitConversions(cls, Character.class));
+            all.add(createTypeImplicitConversions(cls, Integer.TYPE));
+            all.add(createTypeImplicitConversions(cls, Long.TYPE));
+            all.add(createTypeImplicitConversions(cls, Float.TYPE));
+            all.add(createTypeImplicitConversions(cls, Double.TYPE));
+        } else if (types.forName(Character.class.getName()).equals(cls)) {
+            all.add(createTypeImplicitConversions(cls, Character.TYPE));
         } else if (forShort(types).equals(cls)) {
             all.add(createTypeImplicitConversions(cls, Short.class));
             all.add(createTypeImplicitConversions(cls, Integer.TYPE));
