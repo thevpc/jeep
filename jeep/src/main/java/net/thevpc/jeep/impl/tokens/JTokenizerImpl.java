@@ -26,6 +26,8 @@ public class JTokenizerImpl extends AbstractJTokenizer {
 //    private int currentTokenNumber = 0;
     private final LinkedList<JToken> back = new LinkedList<>();
     private final List<JTokenizerSnapshotImpl> snapshots = new ArrayList<>();
+    private long snapshotCount;
+    private static final long SNAPSHOT_LIMIT = Long.getLong("jeep.parse.snapshotLimit", 1_000_000L);
     private JTokenizerReader reader;
     private JTokenizerReaderEscape readerEscape;
     private JTokenizerStateImpl stateCache;
@@ -272,6 +274,10 @@ public class JTokenizerImpl extends AbstractJTokenizer {
 
     @Override
     public JTokenizerSnapshot snapshot() {
+        if (++snapshotCount > SNAPSHOT_LIMIT) {
+            throw new net.thevpc.jeep.JParseBudgetException("the parser tried more than " + SNAPSHOT_LIMIT
+                    + " alternatives: look for an unclosed parenthesis, bracket or brace near the last position read");
+        }
         JTokenizerSnapshotImpl s = new JTokenizerSnapshotImpl(this, positionTracker.getCurrentTokenNumber());
         snapshots.add(s);
         for (JToken jToken : back) {
